@@ -1,0 +1,31 @@
+sequenceDiagram
+    actor J as Joueur
+    participant WAF as WAF / Anti-DDoS
+    participant API as API Gateway
+    participant Auth as Service Auth (K8s)
+    participant SQL as Base SQL
+    participant Match as Matchmaking (K8s)
+    participant GS as Serveur de Jeu (GameLift)
+    participant NoSQL as Base NoSQL
+
+    J->>WAF: Requête HTTPS (Login)
+    WAF->>WAF: Vérification règles & rate limiting
+    WAF->>API: Transmission propre
+    API->>Auth: POST /login
+    Auth->>SQL: SELECT password_hash
+    SQL-->>Auth: Hash validé
+    Auth-->>API: Token JWT (Durée 24h)
+    API-->>J: 200 OK + JWT
+
+    J->>API: GET /find-match (Header: JWT)
+    API->>Auth: Vérification signature JWT
+    Auth-->>API: Token Valide
+    API->>Match: Demande de file d'attente
+    Match->>GS: Requête création de session
+    GS-->>Match: IP:Port de la session
+    Match-->>J: Redirection IP:Port (UDP)
+
+    Note over J,GS: La partie commence (Flux UDP Quic)
+    loop Toutes les 5 secondes
+        GS->>NoSQL: INSERT Telemetry (X,Y,Z,Actions)
+    end
