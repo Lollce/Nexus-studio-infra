@@ -159,22 +159,33 @@ def draw_scores(surf, p1, p2, mode):
     score2 = font_big.render(str(p2.score), True, PINK)
     surf.blit(score2, (3*WIDTH//4 - score2.get_width()//2, 40))
 
-def draw_menu(surf):
+BTN_1P = pygame.Rect(WIDTH//2 - 220, 290, 440, 70)
+BTN_2P = pygame.Rect(WIDTH//2 - 220, 380, 440, 70)
+
+def draw_menu(surf, hovered=None):
     surf.fill(BLACK)
     title = font_big.render("PONG", True, WHITE)
-    surf.blit(title, (WIDTH//2 - title.get_width()//2, 120))
+    surf.blit(title, (WIDTH//2 - title.get_width()//2, 100))
 
     sub = font_mid.render("Choisir un mode :", True, GRAY)
-    surf.blit(sub, (WIDTH//2 - sub.get_width()//2, 230))
+    surf.blit(sub, (WIDTH//2 - sub.get_width()//2, 220))
 
-    opt1 = font_mid.render("[ 1 ]  1 Joueur  vs  IA", True, CYAN)
-    surf.blit(opt1, (WIDTH//2 - opt1.get_width()//2, 300))
+    # Bouton 1 Joueur
+    col1 = (0, 180, 210) if hovered == "1P" else (0, 100, 130)
+    pygame.draw.rect(surf, col1, BTN_1P, border_radius=12)
+    pygame.draw.rect(surf, CYAN, BTN_1P, 2, border_radius=12)
+    t1 = font_mid.render("1 Joueur  vs  IA", True, WHITE)
+    surf.blit(t1, (BTN_1P.centerx - t1.get_width()//2, BTN_1P.centery - t1.get_height()//2))
 
-    opt2 = font_mid.render("[ 2 ]  2 Joueurs", True, PINK)
-    surf.blit(opt2, (WIDTH//2 - opt2.get_width()//2, 360))
+    # Bouton 2 Joueurs
+    col2 = (200, 40, 130) if hovered == "2P" else (110, 20, 70)
+    pygame.draw.rect(surf, col2, BTN_2P, border_radius=12)
+    pygame.draw.rect(surf, PINK, BTN_2P, 2, border_radius=12)
+    t2 = font_mid.render("2 Joueurs", True, WHITE)
+    surf.blit(t2, (BTN_2P.centerx - t2.get_width()//2, BTN_2P.centery - t2.get_height()//2))
 
-    tip = font_small.render("ESC pour quitter", True, GRAY)
-    surf.blit(tip, (WIDTH//2 - tip.get_width()//2, 460))
+    tip = font_small.render("Clic ou touches  1 / 2  —  ESC pour quitter", True, GRAY)
+    surf.blit(tip, (WIDTH//2 - tip.get_width()//2, 480))
 
 def draw_winner(surf, winner_text, color):
     overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
@@ -196,19 +207,39 @@ def draw_controls(surf, mode):
 
 
 # --- Boucle principale ---
+def start_game(selected_mode):
+    """Crée et retourne p1, p2, ball pour le mode choisi."""
+    p1   = Paddle(30, CYAN)
+    p2   = Paddle(WIDTH - 30 - PADDLE_W, PINK)
+    ball = Ball()
+    return selected_mode, p1, p2, ball
+
 def main():
-    state = "menu"   # menu | playing | winner
+    state = "menu"
     mode  = "1P"
     p1 = p2 = ball = None
     winner_text = ""
     winner_color = WHITE
+    hovered = None   # bouton survolé dans le menu
 
     while True:
+        mouse_pos = pygame.mouse.get_pos()
+
+        # Détection hover menu
+        if state == "menu":
+            if BTN_1P.collidepoint(mouse_pos):
+                hovered = "1P"
+            elif BTN_2P.collidepoint(mouse_pos):
+                hovered = "2P"
+            else:
+                hovered = None
+
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 pygame.quit()
                 sys.exit()
 
+            # ── Clavier ──────────────────────────────────────────────────────
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
                     if state in ("playing", "winner"):
@@ -218,28 +249,35 @@ def main():
                         sys.exit()
 
                 if state == "menu":
-                    if event.key == pygame.K_1:
-                        mode = "1P"
-                        p1   = Paddle(30, CYAN)
-                        p2   = Paddle(WIDTH - 30 - PADDLE_W, PINK)
-                        ball = Ball()
+                    # Touches 1 (ligne, pavé num, ou F1 comme fallback)
+                    if event.key in (pygame.K_1, pygame.K_KP1):
+                        mode, p1, p2, ball = start_game("1P")
                         state = "playing"
-                    elif event.key == pygame.K_2:
-                        mode = "2P"
-                        p1   = Paddle(30, CYAN)
-                        p2   = Paddle(WIDTH - 30 - PADDLE_W, PINK)
-                        ball = Ball()
+                    # Touches 2
+                    elif event.key in (pygame.K_2, pygame.K_KP2):
+                        mode, p1, p2, ball = start_game("2P")
                         state = "playing"
 
-                if state == "winner" and event.key == pygame.K_RETURN:
-                    p1 = Paddle(30, CYAN)
-                    p2 = Paddle(WIDTH - 30 - PADDLE_W, PINK)
-                    ball = Ball()
+                if state == "winner" and event.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
+                    mode, p1, p2, ball = start_game(mode)
+                    state = "playing"
+
+            # ── Souris ───────────────────────────────────────────────────────
+            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                if state == "menu":
+                    if BTN_1P.collidepoint(event.pos):
+                        mode, p1, p2, ball = start_game("1P")
+                        state = "playing"
+                    elif BTN_2P.collidepoint(event.pos):
+                        mode, p1, p2, ball = start_game("2P")
+                        state = "playing"
+                elif state == "winner":
+                    mode, p1, p2, ball = start_game(mode)
                     state = "playing"
 
         # --- Menu ---
         if state == "menu":
-            draw_menu(screen)
+            draw_menu(screen, hovered)
 
         # --- Jeu ---
         elif state == "playing":
